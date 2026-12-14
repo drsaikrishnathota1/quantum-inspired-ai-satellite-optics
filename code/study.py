@@ -33,42 +33,43 @@ def aperture(order):
  y=1-np.exp(-2*r*r/(1+4*j*j))
  assert np.max(abs(t@w-y))<1e-10
  return np.column_stack([np.exp(-i*t)@w for i in [1,2]]),y
-X,y=aperture(96)
-assert np.max(abs(X-aperture(160)[0]))<1e-10
-l,h=bounds(X)
-assert np.all((l<=y+1e-10)&(y<=h+1e-10))
-p=rng.uniform(.05,.95,441);a=rng.uniform(0,.4,441);b=rng.uniform(.6,1,441)
-Z=np.column_stack([p*np.exp(-i*a)+(1-p)*np.exp(-i*b) for i in [1,2]])
-d=p*a+(1-p)*b
-np.savez_compressed('channels.npz',aperture=X,mean=y,two_state=Z,mean2=d)
-budgets=[100,1000,10000,100000]
-names=['Inversion','Midpoint','RBF','Fidelity']
-rows=[];fits=[];allpred={}
-for N in budgets:
- def count(x):return rng.binomial(N,x)/N
- A,Y=beta(500);B,V=beta(1000);A=count(A);B=count(B)
- models=[]
- for k in names[2:]:
-  best=np.inf
-  for g in [1,4,16,64]:
-   K=kernel(A,A,k,g);H=kernel(B,A,k,g)
-   for reg in [1e-6,1e-4,.01,1.]:
-    coef=solve(K+reg*np.eye(len(A)),Y-Y.mean(),assume_a='pos')
-    err=np.mean(abs(np.clip(Y.mean()+H@coef,0,1)-V))
-    if err<best:best=err;model=(k,g,reg,coef)
-  models.append(model);fits.append([N,*model[:3],best])
- for tag,C,D in [('Aperture',X,y),('Two-state',Z,d)]:
-  R=count(np.tile(C,(50,1)));truth=np.tile(D,50)
-  pred=[-np.log(np.clip(R[:,0],np.exp(-1),1)),sum(bounds(R))/2]
-  for k,g,reg,coef in models:
-   pred.append(np.clip(np.concatenate([kernel(U,A,k,g)@coef for U in np.array_split(R,25)])+Y.mean(),0,1))
-  allpred[tag+str(N)]=np.array(pred)
-  errors=np.array(pred)-truth
-  ma=abs(errors).reshape(4,50,-1).mean(2)
-  for k,e,m in zip(names,errors,ma):
-   rows.append([tag,N,k,m.mean(),np.mean(e**2)**.5,m.std(ddof=1)/np.sqrt(50)])
-  print(tag,N,ma.mean(1), 'F-R', (ma[3]-ma[2]).mean(),(ma[3]-ma[2]).std(ddof=1)/np.sqrt(50))
-np.savez_compressed('predictions.npz',**allpred)
-for fn,header,data in [('scores','channel N method MAE RMSE MCSE',rows),('validation','N method scale ridge MAE',fits)]:
- with open(fn+'.csv','w',newline='') as f:
-  writer=csv.writer(f);writer.writerow(header.split());writer.writerows(data)
+if __name__ == '__main__':
+ X,y=aperture(96)
+ assert np.max(abs(X-aperture(160)[0]))<1e-10
+ l,h=bounds(X)
+ assert np.all((l<=y+1e-10)&(y<=h+1e-10))
+ p=rng.uniform(.05,.95,441);a=rng.uniform(0,.4,441);b=rng.uniform(.6,1,441)
+ Z=np.column_stack([p*np.exp(-i*a)+(1-p)*np.exp(-i*b) for i in [1,2]])
+ d=p*a+(1-p)*b
+ np.savez_compressed('channels.npz',aperture=X,mean=y,two_state=Z,mean2=d)
+ budgets=[100,1000,10000,100000]
+ names=['Inversion','Midpoint','RBF','Fidelity']
+ rows=[];fits=[];allpred={}
+ for N in budgets:
+  def count(x):return rng.binomial(N,x)/N
+  A,Y=beta(500);B,V=beta(1000);A=count(A);B=count(B)
+  models=[]
+  for k in names[2:]:
+   best=np.inf
+   for g in [1,4,16,64]:
+    K=kernel(A,A,k,g);H=kernel(B,A,k,g)
+    for reg in [1e-6,1e-4,.01,1.]:
+     coef=solve(K+reg*np.eye(len(A)),Y-Y.mean(),assume_a='pos')
+     err=np.mean(abs(np.clip(Y.mean()+H@coef,0,1)-V))
+     if err<best:best=err;model=(k,g,reg,coef)
+   models.append(model);fits.append([N,*model[:3],best])
+  for tag,C,D in [('Aperture',X,y),('Two-state',Z,d)]:
+   R=count(np.tile(C,(50,1)));truth=np.tile(D,50)
+   pred=[-np.log(np.clip(R[:,0],np.exp(-1),1)),sum(bounds(R))/2]
+   for k,g,reg,coef in models:
+    pred.append(np.clip(np.concatenate([kernel(U,A,k,g)@coef for U in np.array_split(R,25)])+Y.mean(),0,1))
+   allpred[tag+str(N)]=np.array(pred)
+   errors=np.array(pred)-truth
+   ma=abs(errors).reshape(4,50,-1).mean(2)
+   for k,e,m in zip(names,errors,ma):
+    rows.append([tag,N,k,m.mean(),np.mean(e**2)**.5,m.std(ddof=1)/np.sqrt(50)])
+   print(tag,N,ma.mean(1), 'F-R', (ma[3]-ma[2]).mean(),(ma[3]-ma[2]).std(ddof=1)/np.sqrt(50))
+ np.savez_compressed('predictions.npz',**allpred)
+ for fn,header,data in [('scores','channel N method MAE RMSE MCSE',rows),('validation','N method scale ridge MAE',fits)]:
+  with open(fn+'.csv','w',newline='') as f:
+   writer=csv.writer(f);writer.writerow(header.split());writer.writerows(data)

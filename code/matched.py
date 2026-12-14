@@ -1,7 +1,7 @@
 import numpy as np,csv
 from scipy.special import roots_laguerre
 from scipy.stats import ncx2
-exec(open('study.py').read().split('X,y=aperture')[0])
+from study import bounds, rng
 C=np.load('channels.npz')
 x,w=roots_laguerre(96)
 r,j=np.meshgrid(np.linspace(.2,1.2,21),np.linspace(.05,.6,21))
